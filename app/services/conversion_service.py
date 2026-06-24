@@ -1,5 +1,6 @@
 import os
 import pandas as pd
+import unicodedata
 from app.models.model import ConversionModel
 from datetime import datetime
 
@@ -23,6 +24,8 @@ class ConversionService:
             if src in df.columns:
                 # converte para string preservando NaNs
                 out_df[dest] = df[src].fillna("").astype(str)
+                # normalizar unicode para evitar caracteres corrompidos
+                out_df[dest] = out_df[dest].apply(lambda s: unicodedata.normalize('NFC', s) if isinstance(s, str) else s)
 
         # Aplicar prefixo/sufixo apenas para Name (conforme requisito)
         if model.prefix or model.suffix:
@@ -42,5 +45,5 @@ class ConversionService:
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         fname = f"ramais_converted_{timestamp}.csv"
         outpath = os.path.join(outdir, fname)
-        out_df.to_csv(outpath, index=False, encoding='utf-8', sep=',')
+        out_df.to_csv(outpath, index=False, encoding='utf-8-sig', sep=',')
         return outpath

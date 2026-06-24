@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import os
+import unicodedata
 from app.services.io_service import IOService
 from app.services.conversion_service import ConversionService
 from app.services.model_service import ModelService
@@ -22,10 +23,8 @@ class MainWindow:
         self.create_widgets()
 
     def create_widgets(self):
-        frame = ttk.Frame(self.root, padding=10)
-        frame.pack(fill="both", expand=True)
-
-        top = ttk.Frame(frame)
+        # Layout principal: topo com botões, depois um PanedWindow vertical
+        top = ttk.Frame(self.root, padding=6)
         top.pack(fill="x")
 
         btn_select = ttk.Button(top, text="Selecionar Arquivo", command=self.select_file)
@@ -46,12 +45,44 @@ class MainWindow:
         btn_load_model = ttk.Button(top, text="Carregar Modelo", command=self.load_model)
         btn_load_model.pack(side="left", padx=5)
 
-        # Área de pré-visualização (Treeview)
-        self.tree = ttk.Treeview(frame)
-        self.tree.pack(fill="both", expand=True, pady=10)
+        # Paned window vertical: top = preview (Treeview), bottom = mapping (scrollable)
+        paned = ttk.Panedwindow(self.root, orient=tk.VERTICAL)
+        paned.pack(fill="both", expand=True)
 
-        # Área de mapeamento (inicialmente vazia)
-        self.map_frame = None
+        # Treeview frame with scrollbars
+        tree_frame = ttk.Frame(paned)
+        self.tree = ttk.Treeview(tree_frame, show='headings')
+        vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
+        hsb = ttk.Scrollbar(tree_frame, orient="horizontal", command=self.tree.xview)
+        self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        self.tree.grid(row=0, column=0, sticky='nsew')
+        vsb.grid(row=0, column=1, sticky='ns')
+        hsb.grid(row=1, column=0, sticky='ew')
+        tree_frame.rowconfigure(0, weight=1)
+        tree_frame.columnconfigure(0, weight=1)
+
+        paned.add(tree_frame, weight=3)
+
+        # Mapping scrollable frame
+        map_container = ttk.Frame(paned)
+        canvas = tk.Canvas(map_container, borderwidth=0)
+        vsb_map = ttk.Scrollbar(map_container, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=vsb_map.set)
+        vsb_map.pack(side='right', fill='y')
+        canvas.pack(side='left', fill='both', expand=True)
+
+        self.map_inner = ttk.Frame(canvas)
+        canvas.create_window((0, 0), window=self.map_inner, anchor='nw')
+
+        def _on_map_config(event):
+            canvas.configure(scrollregion=canvas.bbox('all'))
+
+        self.map_inner.bind('<Configure>', _on_map_config)
+
+        paned.add(map_container, weight=2)
+
+        # propriedades iniciais de mapping
+        self.map_inner_widgets_created = False
 
     def select_file(self):
         filepath = filedialog.askopenfilename(filetypes=[("Excel/CSV", "*.xlsx *.csv")])
@@ -60,15 +91,12 @@ class MainWindow:
         self.filepath = filepath
         self.lbl_filename.config(text=os.path.basename(filepath))
 
-    def ensure_map_frame(self):
-        if self.map_frame:
-            return
-        self.map_frame = ttk.Frame(self.root, padding=8, relief="groove")
-        self.map_frame.pack(fill="x")
-
     def build_mapping_ui(self):
-        self.ensure_map_frame()
-        for w in self.map_frame.winfo_children():
+        # Cria os widgets dentro de self.map_inner (scrollable)
+        if self.map_inner_widgets_created:
+            return
+        # limpar
+        for w in self.map_inner.winfo_children():
             w.destroy()
 
         cols = list(self.df.columns) if self.df is not None else []
@@ -82,38 +110,37 @@ class MainWindow:
         self.mapping_vars = {}
         self.fixed_vars = {}
 
+        # prefix/suffix
         row = 0
-        # prefix/suffix inputs
-        ttk.Label(self.map_frame, text='Prefixo:').grid(column=0, row=row, sticky='w')
+        ttk.Label(self.map_inner, text='Prefixo:').grid(column=0, row=row, sticky='w', padx=4, pady=4)
         self.prefix_var = tk.StringVar()
-        ttk.Entry(self.map_frame, textvariable=self.prefix_var, width=40).grid(column=1, row=row, sticky='w')
-        ttk.Label(self.map_frame, text='Sufixo:').grid(column=2, row=row, sticky='w')
+        ttk.Entry(self.map_inner, textvariable=self.prefix_var, width=40).grid(column=1, row=row, sticky='w', padx=4)
+        ttk.Label(self.map_inner, text='Sufixo:').grid(column=2, row=row, sticky='w', padx=4)
         self.suffix_var = tk.StringVar()
-        ttk.Entry(self.map_frame, textvariable=self.suffix_var, width=40).grid(column=3, row=row, sticky='w')
+        ttk.Entry(self.map_inner, textvariable=self.suffix_var, width=40).grid(column=3, row=row, sticky='w', padx=4)
         row += 1
 
         for field in self.destination_fields:
-            lbl = ttk.Label(self.map_frame, text=field+':')
-            lbl.grid(column=0, row=row, sticky='w')
+            ttk.Label(self.map_inner, text=field+':').grid(column=0, row=row, sticky='w', padx=4, pady=2)
             var = tk.StringVar(value='Nenhum')
-            cb = ttk.Combobox(self.map_frame, values=options, textvariable=var, width=30)
-            cb.grid(column=1, row=row, sticky='w')
+            cb = ttk.Combobox(self.map_inner, values=options, textvariable=var, width=30)
+            cb.grid(column=1, row=row, sticky='w', padx=4)
             self.mapping_vars[field] = var
 
-            ttk.Label(self.map_frame, text='Valor fixo:').grid(column=2, row=row, sticky='w')
+            ttk.Label(self.map_inner, text='Valor fixo:').grid(column=2, row=row, sticky='w', padx=4)
             fv = tk.StringVar()
-            ttk.Entry(self.map_frame, textvariable=fv, width=30).grid(column=3, row=row, sticky='w')
+            ttk.Entry(self.map_inner, textvariable=fv, width=30).grid(column=3, row=row, sticky='w', padx=4)
             self.fixed_vars[field] = fv
             row += 1
 
-        # botão rápido para aplicar mapeamento automático por heurística
-        btn_auto = ttk.Button(self.map_frame, text='Auto-mapear', command=self.auto_map)
-        btn_auto.grid(column=0, row=row, pady=6)
+        btn_auto = ttk.Button(self.map_inner, text='Auto-mapear', command=self.auto_map)
+        btn_auto.grid(column=0, row=row, pady=8)
+
+        self.map_inner_widgets_created = True
 
     def auto_map(self):
         if self.df is None:
             return
-        cols = [c.lower() for c in self.df.columns]
         for dest in self.destination_fields:
             best = 'Nenhum'
             dlow = dest.lower()
@@ -137,14 +164,22 @@ class MainWindow:
         # Popular Treeview com primeiras linhas
         self.tree.delete(*self.tree.get_children())
         cols = list(self.df.columns)
-        self.tree["columns"] = cols
-        self.tree["show"] = "headings"
+        self.tree['columns'] = cols
         for c in cols:
             self.tree.heading(c, text=c)
-            self.tree.column(c, width=140, anchor="w")
+            self.tree.column(c, width=140, anchor='w')
 
-        for _, row in self.df.head(20).iterrows():
-            self.tree.insert("", "end", values=list(row.values))
+        for _, row in self.df.head(200).iterrows():
+            # preencher com strings para evitar problemas de tipo e normalizar unicode
+            vals = []
+            for x in list(row.values):
+                s = '' if x is None else str(x)
+                try:
+                    s = unicodedata.normalize('NFC', s)
+                except Exception:
+                    pass
+                vals.append(s)
+            self.tree.insert('', 'end', values=vals)
 
         # construir UI de mapeamento quando houver dados
         self.build_mapping_ui()
@@ -154,7 +189,6 @@ class MainWindow:
             messagebox.showwarning("Aviso", "Carregue e visualize os dados antes de converter.")
             return
 
-        # coletar mapeamentos
         mappings = {}
         for k, v in self.mapping_vars.items():
             val = v.get()
@@ -165,7 +199,6 @@ class MainWindow:
 
         model = ConversionModel(name='temp', mappings=mappings, prefix=self.prefix_var.get(), suffix=self.suffix_var.get(), fixed_values=fixed)
 
-        # pedir pasta de destino
         outdir = filedialog.askdirectory()
         if not outdir:
             return
@@ -179,7 +212,6 @@ class MainWindow:
         messagebox.showinfo('Sucesso', f'Arquivo exportado: {outpath}')
 
     def save_model(self):
-        # coleta do estado atual e salva JSON
         if not hasattr(self, 'mapping_vars'):
             messagebox.showwarning('Aviso', 'Nenhum mapeamento configurado.')
             return
@@ -211,8 +243,7 @@ class MainWindow:
             messagebox.showerror('Erro', str(e))
             return
 
-        # aplicar ao UI
-        if not hasattr(self, 'mapping_vars'):
+        if not hasattr(self, 'mapping_vars') or not self.map_inner_widgets_created:
             self.build_mapping_ui()
         for k, v in model.mappings.items():
             if k in self.mapping_vars:
