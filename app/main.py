@@ -1,8 +1,11 @@
+import customtkinter as ctk
 from app.ui.main_window import MainWindow
-import tkinter as tk
 
 def main():
-    root = tk.Tk()
+    ctk.set_appearance_mode("System")  # Opções: "System", "Light", "Dark"
+    ctk.set_default_color_theme("blue")  # Opções: "blue", "green", "dark-blue"
+    
+    root = ctk.CTk()
     app = MainWindow(root)
     root.mainloop()
 

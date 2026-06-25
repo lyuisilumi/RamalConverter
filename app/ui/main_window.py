@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import os
 import unicodedata
+import customtkinter as ctk
 from app.services.io_service import IOService
 from app.services.conversion_service import ConversionService
 from app.services.model_service import ModelService
@@ -9,12 +10,12 @@ from app.models.model import ConversionModel
 
 
 class MainWindow:
-    """Janela principal da aplicação."""
+    """Janela principal da aplicação baseada em CustomTkinter."""
 
-    def __init__(self, root: tk.Tk):
+    def __init__(self, root: ctk.CTk):
         self.root = root
         root.title("RamalConverter")
-        root.geometry("1000x650")
+        root.geometry("1000x680")
         self.io = IOService()
         self.converter = ConversionService()
         self.model_service = ModelService()
@@ -22,66 +23,102 @@ class MainWindow:
         self.df = None
         self.create_widgets()
 
+    def configure_treeview_style(self):
+        style = ttk.Style()
+        style.theme_use("clam")
+        
+        is_dark = ctk.get_appearance_mode() == "Dark"
+        
+        bg_color = "#2b2b2b" if is_dark else "#f9f9f9"
+        fg_color = "#ffffff" if is_dark else "#000000"
+        header_bg = "#212121" if is_dark else "#d3d3d3"
+        header_fg = "#ffffff" if is_dark else "#000000"
+        select_bg = "#1f538d" if is_dark else "#1f77b4"
+        
+        style.configure("Treeview",
+            background=bg_color,
+            foreground=fg_color,
+            rowheight=25,
+            fieldbackground=bg_color,
+            bordercolor=bg_color,
+            borderwidth=0
+        )
+        style.map('Treeview', background=[('selected', select_bg)], foreground=[('selected', 'white')])
+        
+        style.configure("Treeview.Heading",
+            background=header_bg,
+            foreground=header_fg,
+            relief="flat",
+            font=("Segoe UI", 9, "bold")
+        )
+        style.map("Treeview.Heading",
+            background=[('active', select_bg)],
+            foreground=[('active', 'white')]
+        )
+
     def create_widgets(self):
-        # Layout principal: topo com botões, depois um PanedWindow vertical
-        top = ttk.Frame(self.root, padding=6)
-        top.pack(fill="x")
+        # Configurar estilo moderno para o Treeview
+        self.configure_treeview_style()
 
-        btn_select = ttk.Button(top, text="Selecionar Arquivo", command=self.select_file)
-        btn_select.pack(side="left")
+        # Layout principal: topo com botões (CTkFrame)
+        top = ctk.CTkFrame(self.root, corner_radius=0)
+        top.pack(fill="x", padx=0, pady=0)
 
-        self.lbl_filename = ttk.Label(top, text="Nenhum arquivo selecionado")
-        self.lbl_filename.pack(side="left", padx=8)
+        btn_select = ctk.CTkButton(top, text="Selecionar Arquivo", command=self.select_file, width=130)
+        btn_select.pack(side="left", padx=8, pady=10)
 
-        btn_preview = ttk.Button(top, text="Visualizar Dados", command=self.preview_data)
-        btn_preview.pack(side="left", padx=5)
+        self.lbl_filename = ctk.CTkLabel(top, text="Nenhum arquivo selecionado", font=("Segoe UI", 11, "italic"))
+        self.lbl_filename.pack(side="left", padx=8, pady=10)
 
-        btn_convert = ttk.Button(top, text="Converter", command=self.convert)
-        btn_convert.pack(side="left", padx=5)
+        btn_preview = ctk.CTkButton(top, text="Visualizar Dados", command=self.preview_data, width=130)
+        btn_preview.pack(side="left", padx=5, pady=10)
 
-        btn_save_model = ttk.Button(top, text="Salvar Modelo", command=self.save_model)
-        btn_save_model.pack(side="left", padx=5)
+        btn_convert = ctk.CTkButton(top, text="Converter", command=self.convert, width=100, fg_color="#2b7337", hover_color="#1e5226")
+        btn_convert.pack(side="left", padx=5, pady=10)
 
-        btn_load_model = ttk.Button(top, text="Carregar Modelo", command=self.load_model)
-        btn_load_model.pack(side="left", padx=5)
+        btn_save_model = ctk.CTkButton(top, text="Salvar Modelo", command=self.save_model, width=120)
+        btn_save_model.pack(side="left", padx=5, pady=10)
 
-        # Paned window vertical: top = preview (Treeview), bottom = mapping (scrollable)
+        btn_load_model = ctk.CTkButton(top, text="Carregar Modelo", command=self.load_model, width=120)
+        btn_load_model.pack(side="left", padx=5, pady=10)
+
+        # Paned window vertical (mantemos para redimensionamento flexível da tabela e mapeamentos)
         paned = ttk.Panedwindow(self.root, orient=tk.VERTICAL)
-        paned.pack(fill="both", expand=True)
+        paned.pack(fill="both", expand=True, padx=10, pady=10)
 
-        # Treeview frame with scrollbars
-        tree_frame = ttk.Frame(paned)
+        # Pane da tabela (usamos ttk.Frame como wrapper para o Panedwindow gerenciar)
+        tree_pane = ttk.Frame(paned)
+        paned.add(tree_pane, weight=3)
+
+        # Treeview frame com CTkFrame interno para o design moderno
+        tree_frame = ctk.CTkFrame(tree_pane, corner_radius=6)
+        tree_frame.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(tree_frame, show='headings')
-        vsb = ttk.Scrollbar(tree_frame, orient="vertical", command=self.tree.yview)
-        hsb = ttk.Scrollbar(tree_frame, orient="horizontal", command=self.tree.xview)
+        
+        # Scrollbars modernas do CustomTkinter
+        vsb = ctk.CTkScrollbar(tree_frame, orientation="vertical", command=self.tree.yview)
+        hsb = ctk.CTkScrollbar(tree_frame, orientation="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
+        
         self.tree.grid(row=0, column=0, sticky='nsew')
         vsb.grid(row=0, column=1, sticky='ns')
         hsb.grid(row=1, column=0, sticky='ew')
         tree_frame.rowconfigure(0, weight=1)
         tree_frame.columnconfigure(0, weight=1)
 
-        paned.add(tree_frame, weight=3)
+        # Pane dos mapeamentos (usamos ttk.Frame como wrapper para o Panedwindow gerenciar)
+        map_pane = ttk.Frame(paned)
+        paned.add(map_pane, weight=2)
 
-        # Mapping scrollable frame
-        map_container = ttk.Frame(paned)
-        canvas = tk.Canvas(map_container, borderwidth=0)
-        vsb_map = ttk.Scrollbar(map_container, orient="vertical", command=canvas.yview)
-        canvas.configure(yscrollcommand=vsb_map.set)
-        vsb_map.pack(side='right', fill='y')
-        canvas.pack(side='left', fill='both', expand=True)
+        # Container do mapeamento com o moderno CTkScrollableFrame do CustomTkinter
+        self.map_container = ctk.CTkScrollableFrame(map_pane, label_text="Configuração de Mapeamento de Campos", corner_radius=6)
+        self.map_container.pack(fill="both", expand=True)
+        
+        # Frame interno com fundo transparente para conter os widgets e poder limpá-los com segurança
+        self.map_inner = ctk.CTkFrame(self.map_container, fg_color="transparent")
+        self.map_inner.pack(fill="both", expand=True)
 
-        self.map_inner = ttk.Frame(canvas)
-        canvas.create_window((0, 0), window=self.map_inner, anchor='nw')
-
-        def _on_map_config(event):
-            canvas.configure(scrollregion=canvas.bbox('all'))
-
-        self.map_inner.bind('<Configure>', _on_map_config)
-
-        paned.add(map_container, weight=2)
-
-        # propriedades iniciais de mapping
+        # Propriedades iniciais de mapping
         self.map_inner_widgets_created = False
 
     def select_file(self):
@@ -89,13 +126,13 @@ class MainWindow:
         if not filepath:
             return
         self.filepath = filepath
-        self.lbl_filename.config(text=os.path.basename(filepath))
+        self.lbl_filename.configure(text=os.path.basename(filepath))
 
     def build_mapping_ui(self):
-        # Cria os widgets dentro de self.map_inner (scrollable)
+        # Cria os widgets dentro de self.map_inner
         if self.map_inner_widgets_created:
             return
-        # limpar
+        # Limpar widgets antigos
         for w in self.map_inner.winfo_children():
             w.destroy()
 
@@ -112,29 +149,30 @@ class MainWindow:
 
         # prefix/suffix
         row = 0
-        ttk.Label(self.map_inner, text='Prefixo:').grid(column=0, row=row, sticky='w', padx=4, pady=4)
+        ctk.CTkLabel(self.map_inner, text='Prefixo:', font=("Segoe UI", 11, "bold")).grid(column=0, row=row, sticky='w', padx=10, pady=10)
         self.prefix_var = tk.StringVar()
-        ttk.Entry(self.map_inner, textvariable=self.prefix_var, width=40).grid(column=1, row=row, sticky='w', padx=4)
-        ttk.Label(self.map_inner, text='Sufixo:').grid(column=2, row=row, sticky='w', padx=4)
+        ctk.CTkEntry(self.map_inner, textvariable=self.prefix_var, width=180).grid(column=1, row=row, sticky='w', padx=10, pady=10)
+        
+        ctk.CTkLabel(self.map_inner, text='Sufixo:', font=("Segoe UI", 11, "bold")).grid(column=2, row=row, sticky='w', padx=10, pady=10)
         self.suffix_var = tk.StringVar()
-        ttk.Entry(self.map_inner, textvariable=self.suffix_var, width=40).grid(column=3, row=row, sticky='w', padx=4)
+        ctk.CTkEntry(self.map_inner, textvariable=self.suffix_var, width=180).grid(column=3, row=row, sticky='w', padx=10, pady=10)
         row += 1
 
         for field in self.destination_fields:
-            ttk.Label(self.map_inner, text=field+':').grid(column=0, row=row, sticky='w', padx=4, pady=2)
+            ctk.CTkLabel(self.map_inner, text=field+':', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
             var = tk.StringVar(value='Nenhum')
-            cb = ttk.Combobox(self.map_inner, values=options, textvariable=var, width=30)
-            cb.grid(column=1, row=row, sticky='w', padx=4)
+            cb = ctk.CTkComboBox(self.map_inner, values=options, variable=var, width=180)
+            cb.grid(column=1, row=row, sticky='w', padx=10, pady=5)
             self.mapping_vars[field] = var
 
-            ttk.Label(self.map_inner, text='Valor fixo:').grid(column=2, row=row, sticky='w', padx=4)
+            ctk.CTkLabel(self.map_inner, text='Valor fixo:', font=("Segoe UI", 11)).grid(column=2, row=row, sticky='w', padx=10, pady=5)
             fv = tk.StringVar()
-            ttk.Entry(self.map_inner, textvariable=fv, width=30).grid(column=3, row=row, sticky='w', padx=4)
+            ctk.CTkEntry(self.map_inner, textvariable=fv, width=180).grid(column=3, row=row, sticky='w', padx=10, pady=5)
             self.fixed_vars[field] = fv
             row += 1
 
-        btn_auto = ttk.Button(self.map_inner, text='Auto-mapear', command=self.auto_map)
-        btn_auto.grid(column=0, row=row, pady=8)
+        btn_auto = ctk.CTkButton(self.map_inner, text='Auto-mapear Campos', command=self.auto_map, fg_color="#1f538d", hover_color="#163e69")
+        btn_auto.grid(column=0, columnspan=4, row=row, pady=20, padx=10, sticky='ew')
 
         self.map_inner_widgets_created = True
 
@@ -149,7 +187,8 @@ class MainWindow:
                 if dlow in cl or cl in dlow:
                     best = c
                     break
-            self.mapping_vars[dest].set(best)
+            if dest in self.mapping_vars:
+                self.mapping_vars[dest].set(best)
 
     def preview_data(self):
         if not self.filepath:
@@ -170,7 +209,6 @@ class MainWindow:
             self.tree.column(c, width=140, anchor='w')
 
         for _, row in self.df.head(200).iterrows():
-            # preencher com strings para evitar problemas de tipo e normalizar unicode
             vals = []
             for x in list(row.values):
                 s = '' if x is None else str(x)
@@ -181,7 +219,7 @@ class MainWindow:
                 vals.append(s)
             self.tree.insert('', 'end', values=vals)
 
-        # construir UI de mapeamento quando houver dados
+        # Construir UI de mapeamento quando houver dados
         self.build_mapping_ui()
 
     def convert(self):
@@ -209,7 +247,7 @@ class MainWindow:
             messagebox.showerror('Erro', str(e))
             return
 
-        messagebox.showinfo('Sucesso', f'Arquivo exportado: {outpath}')
+        messagebox.showinfo('Sucesso', f'Arquivo exportado:\n{outpath}')
 
     def save_model(self):
         if not hasattr(self, 'mapping_vars'):
@@ -229,7 +267,7 @@ class MainWindow:
         model = ConversionModel(name=os.path.basename(name), mappings=mappings, prefix=self.prefix_var.get(), suffix=self.suffix_var.get(), fixed_values=fixed)
         try:
             self.model_service.save(model, name)
-            messagebox.showinfo('Sucesso', f'Modelo salvo em {name}')
+            messagebox.showinfo('Sucesso', f'Modelo salvo com sucesso em:\n{name}')
         except Exception as e:
             messagebox.showerror('Erro', str(e))
 
@@ -245,12 +283,21 @@ class MainWindow:
 
         if not hasattr(self, 'mapping_vars') or not self.map_inner_widgets_created:
             self.build_mapping_ui()
+
+        # Resetar todos os campos antes de aplicar os valores do modelo carregado
+        for var in self.mapping_vars.values():
+            var.set('Nenhum')
+        for var in self.fixed_vars.values():
+            var.set('')
+        self.prefix_var.set('')
+        self.suffix_var.set('')
+
         for k, v in model.mappings.items():
             if k in self.mapping_vars:
                 self.mapping_vars[k].set(v)
         for k, v in model.fixed_values.items():
             if k in self.fixed_vars:
                 self.fixed_vars[k].set(v)
-        self.prefix_var.set(model.prefix)
-        self.suffix_var.set(model.suffix)
-        messagebox.showinfo('Sucesso', 'Modelo carregado.')
+        self.prefix_var.set(model.prefix or '')
+        self.suffix_var.set(model.suffix or '')
+        messagebox.showinfo('Sucesso', 'Modelo carregado com sucesso!')
