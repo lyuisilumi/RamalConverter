@@ -3,19 +3,45 @@ from tkinter import ttk, filedialog, messagebox
 import os
 import unicodedata
 import customtkinter as ctk
+from PIL import Image, ImageTk, ImageDraw
 from app.services.io_service import IOService
 from app.services.conversion_service import ConversionService
 from app.services.model_service import ModelService
 from app.models.model import ConversionModel
 
 
-class MainWindow:
-    """Janela principal da aplicação baseada em CustomTkinter."""
+def add_rounded_corners(im, radius):
+    mask = Image.new('L', im.size, 0)
+    draw = ImageDraw.Draw(mask)
+    draw.rounded_rectangle((0, 0) + im.size, radius, fill=255)
+    
+    im = im.convert("RGBA")
+    output = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    output.paste(im, (0, 0), mask=mask)
+    return output
 
+
+class MainWindow:
     def __init__(self, root: ctk.CTk):
         self.root = root
         root.title("RamalConverter")
         root.geometry("1000x680")
+        
+        try:
+            import ctypes
+            myappid = 'lyuis.ramalconverter.app.1.0'
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(myappid)
+        except Exception as e:
+            print(f"Erro ao configurar AppUserModelID da barra de tarefas: {e}")
+        
+        try:
+            current_dir = os.path.dirname(os.path.abspath(__file__))
+            ico_path = os.path.join(current_dir, "logo.ico")
+            if os.path.exists(ico_path):
+                root.iconbitmap(ico_path)
+        except Exception as e:
+            print(f"Erro ao definir ícone da janela: {e}")
+
         self.io = IOService()
         self.converter = ConversionService()
         self.model_service = ModelService()
@@ -63,6 +89,7 @@ class MainWindow:
         # Layout principal: topo com botões (CTkFrame)
         top = ctk.CTkFrame(self.root, corner_radius=0)
         top.pack(fill="x", padx=0, pady=0)
+
 
         btn_select = ctk.CTkButton(top, text="Selecionar Arquivo", command=self.select_file, width=130)
         btn_select.pack(side="left", padx=8, pady=10)
