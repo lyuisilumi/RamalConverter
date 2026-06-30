@@ -47,6 +47,9 @@ class MainWindow:
         self.model_service = ModelService()
         self.filepath = None
         self.df = None
+        self.mode_var = tk.StringVar(value="custom")
+        self.prefix_var = tk.StringVar()
+        self.suffix_var = tk.StringVar()
         self.create_widgets()
 
     def configure_treeview_style(self):
@@ -96,6 +99,12 @@ class MainWindow:
 
         self.lbl_filename = ctk.CTkLabel(top, text="Nenhum arquivo selecionado", font=("Segoe UI", 11, "italic"))
         self.lbl_filename.pack(side="left", padx=8, pady=10)
+
+        # Seletor de Modo de Conversão
+        ctk.CTkLabel(top, text="Modo:", font=("Segoe UI", 11, "bold")).pack(side="left", padx=5, pady=10)
+        self.cb_mode = ctk.CTkComboBox(top, values=["MicroSIP", "IntraNet"], command=self.on_mode_change, width=190)
+        self.cb_mode.pack(side="left", padx=5, pady=10)
+        self.cb_mode.set("MicroSIP")
 
         btn_preview = ctk.CTkButton(top, text="Visualizar Dados", command=self.preview_data, width=130)
         btn_preview.pack(side="left", padx=5, pady=10)
@@ -155,10 +164,15 @@ class MainWindow:
         self.filepath = filepath
         self.lbl_filename.configure(text=os.path.basename(filepath))
 
+    def on_mode_change(self, value):
+        if value == "IntraNet":
+            self.mode_var.set("simplified")
+        else:
+            self.mode_var.set("custom")
+        if self.df is not None:
+            self.build_mapping_ui()
+
     def build_mapping_ui(self):
-        # Cria os widgets dentro de self.map_inner
-        if self.map_inner_widgets_created:
-            return
         # Limpar widgets antigos
         for w in self.map_inner.winfo_children():
             w.destroy()
@@ -166,56 +180,105 @@ class MainWindow:
         cols = list(self.df.columns) if self.df is not None else []
         options = ['Nenhum'] + cols
 
-        self.destination_fields = [
-            'Name','Number','First Name','Last Name','Phone Number','Mobile Number','E-mail Address',
-            'Address','City','State','Postal Code','Comment','Id','Info','Presence','Directory','Starred'
-        ]
-
         self.mapping_vars = {}
         self.fixed_vars = {}
 
-        # prefix/suffix
-        row = 0
-        ctk.CTkLabel(self.map_inner, text='Prefixo:', font=("Segoe UI", 11, "bold")).grid(column=0, row=row, sticky='w', padx=10, pady=10)
-        self.prefix_var = tk.StringVar()
-        ctk.CTkEntry(self.map_inner, textvariable=self.prefix_var, width=180).grid(column=1, row=row, sticky='w', padx=10, pady=10)
-        
-        ctk.CTkLabel(self.map_inner, text='Sufixo:', font=("Segoe UI", 11, "bold")).grid(column=2, row=row, sticky='w', padx=10, pady=10)
-        self.suffix_var = tk.StringVar()
-        ctk.CTkEntry(self.map_inner, textvariable=self.suffix_var, width=180).grid(column=3, row=row, sticky='w', padx=10, pady=10)
-        row += 1
+        mode = self.mode_var.get()
 
-        for field in self.destination_fields:
-            ctk.CTkLabel(self.map_inner, text=field+':', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
-            var = tk.StringVar(value='Nenhum')
-            cb = ctk.CTkComboBox(self.map_inner, values=options, variable=var, width=180)
-            cb.grid(column=1, row=row, sticky='w', padx=10, pady=5)
-            self.mapping_vars[field] = var
-
-            ctk.CTkLabel(self.map_inner, text='Valor fixo:', font=("Segoe UI", 11)).grid(column=2, row=row, sticky='w', padx=10, pady=5)
-            fv = tk.StringVar()
-            ctk.CTkEntry(self.map_inner, textvariable=fv, width=180).grid(column=3, row=row, sticky='w', padx=10, pady=5)
-            self.fixed_vars[field] = fv
+        if mode == "simplified":
+            # Novo Padrão de 4 colunas
+            row = 0
+            
+            # Campo Numero
+            ctk.CTkLabel(self.map_inner, text='Coluna do Número (Ramal):', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
+            var_num = tk.StringVar(value='Nenhum')
+            cb_num = ctk.CTkComboBox(self.map_inner, values=options, variable=var_num, width=180)
+            cb_num.grid(column=1, row=row, sticky='w', padx=10, pady=5)
+            self.mapping_vars['Numero'] = var_num
             row += 1
 
-        btn_auto = ctk.CTkButton(self.map_inner, text='Auto-mapear Campos', command=self.auto_map, fg_color="#1f538d", hover_color="#163e69")
-        btn_auto.grid(column=0, columnspan=4, row=row, pady=20, padx=10, sticky='ew')
+            # Campo Nome/Descrição
+            ctk.CTkLabel(self.map_inner, text='Coluna do Nome/Descrição:', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
+            var_name = tk.StringVar(value='Nenhum')
+            cb_name = ctk.CTkComboBox(self.map_inner, values=options, variable=var_name, width=180)
+            cb_name.grid(column=1, row=row, sticky='w', padx=10, pady=5)
+            self.mapping_vars['Nome/Descricao'] = var_name
+            row += 1
 
-        self.map_inner_widgets_created = True
+            # Campo Unidade (Valor Fixo)
+            ctk.CTkLabel(self.map_inner, text='Unidade Padrão:', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
+            fv_unit = tk.StringVar(value='Pirapozinho')
+            entry_unit = ctk.CTkEntry(self.map_inner, textvariable=fv_unit, width=180)
+            entry_unit.grid(column=1, row=row, sticky='w', padx=10, pady=5)
+            self.fixed_vars['Unidade'] = fv_unit
+            row += 1
+        else:
+            # Modo clássico customizado
+            self.destination_fields = [
+                'Name','Number','First Name','Last Name','Phone Number','Mobile Number','E-mail Address',
+                'Address','City','State','Postal Code','Comment','Id','Info','Presence','Directory','Starred'
+            ]
+
+            # prefix/suffix
+            row = 0
+            ctk.CTkLabel(self.map_inner, text='Prefixo:', font=("Segoe UI", 11, "bold")).grid(column=0, row=row, sticky='w', padx=10, pady=10)
+            ctk.CTkEntry(self.map_inner, textvariable=self.prefix_var, width=180).grid(column=1, row=row, sticky='w', padx=10, pady=10)
+            
+            ctk.CTkLabel(self.map_inner, text='Sufixo:', font=("Segoe UI", 11, "bold")).grid(column=2, row=row, sticky='w', padx=10, pady=10)
+            ctk.CTkEntry(self.map_inner, textvariable=self.suffix_var, width=180).grid(column=3, row=row, sticky='w', padx=10, pady=10)
+            row += 1
+
+            for field in self.destination_fields:
+                ctk.CTkLabel(self.map_inner, text=field+':', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
+                var = tk.StringVar(value='Nenhum')
+                cb = ctk.CTkComboBox(self.map_inner, values=options, variable=var, width=180)
+                cb.grid(column=1, row=row, sticky='w', padx=10, pady=5)
+                self.mapping_vars[field] = var
+
+                ctk.CTkLabel(self.map_inner, text='Valor fixo:', font=("Segoe UI", 11)).grid(column=2, row=row, sticky='w', padx=10, pady=5)
+                fv = tk.StringVar()
+                ctk.CTkEntry(self.map_inner, textvariable=fv, width=180).grid(column=3, row=row, sticky='w', padx=10, pady=5)
+                self.fixed_vars[field] = fv
+                row += 1
 
     def auto_map(self):
         if self.df is None:
             return
-        for dest in self.destination_fields:
-            best = 'Nenhum'
-            dlow = dest.lower()
+            
+        mode = self.mode_var.get()
+        if mode == "simplified":
+            # Auto mapear para o modo simplificado
+            # 1. Numero
+            best_num = 'Nenhum'
             for c in self.df.columns:
                 cl = c.lower()
-                if dlow in cl or cl in dlow:
-                    best = c
+                if 'extension' in cl or 'numero' in cl or 'num' in cl or 'ramal' in cl:
+                    best_num = c
                     break
-            if dest in self.mapping_vars:
-                self.mapping_vars[dest].set(best)
+            if 'Numero' in self.mapping_vars:
+                self.mapping_vars['Numero'].set(best_num)
+
+            # 2. Nome/Descrição
+            best_name = 'Nenhum'
+            for c in self.df.columns:
+                cl = c.lower()
+                if 'display' in cl or 'name' in cl or 'nome' in cl or 'desc' in cl:
+                    best_name = c
+                    break
+            if 'Nome/Descricao' in self.mapping_vars:
+                self.mapping_vars['Nome/Descricao'].set(best_name)
+        else:
+            # Modo clássico customizado
+            for dest in self.destination_fields:
+                best = 'Nenhum'
+                dlow = dest.lower()
+                for c in self.df.columns:
+                    cl = c.lower()
+                    if dlow in cl or cl in dlow:
+                        best = c
+                        break
+                if dest in self.mapping_vars:
+                    self.mapping_vars[dest].set(best)
 
     def preview_data(self):
         if not self.filepath:
@@ -262,14 +325,21 @@ class MainWindow:
 
         fixed = {k: v.get() for k, v in self.fixed_vars.items() if v.get()}
 
-        model = ConversionModel(name='temp', mappings=mappings, prefix=self.prefix_var.get(), suffix=self.suffix_var.get(), fixed_values=fixed)
+        model = ConversionModel(
+            name='temp',
+            mappings=mappings,
+            prefix=self.prefix_var.get(),
+            suffix=self.suffix_var.get(),
+            fixed_values=fixed,
+            mode=self.mode_var.get()
+        )
 
         outdir = filedialog.askdirectory()
         if not outdir:
             return
 
         try:
-            outpath = self.converter.convert_dataframe(self.df, model, outdir)
+            outpath = self.converter.convert_dataframe(self.df, model, outdir, mode=model.mode)
         except Exception as e:
             messagebox.showerror('Erro', str(e))
             return
@@ -291,7 +361,14 @@ class MainWindow:
                 mappings[k] = val
 
         fixed = {k: v.get() for k, v in self.fixed_vars.items() if v.get()}
-        model = ConversionModel(name=os.path.basename(name), mappings=mappings, prefix=self.prefix_var.get(), suffix=self.suffix_var.get(), fixed_values=fixed)
+        model = ConversionModel(
+            name=os.path.basename(name),
+            mappings=mappings,
+            prefix=self.prefix_var.get(),
+            suffix=self.suffix_var.get(),
+            fixed_values=fixed,
+            mode=self.mode_var.get()
+        )
         try:
             self.model_service.save(model, name)
             messagebox.showinfo('Sucesso', f'Modelo salvo com sucesso em:\n{name}')
@@ -308,8 +385,16 @@ class MainWindow:
             messagebox.showerror('Erro', str(e))
             return
 
-        if not hasattr(self, 'mapping_vars') or not self.map_inner_widgets_created:
-            self.build_mapping_ui()
+        # Ajustar a UI para o modo carregado
+        mode = getattr(model, 'mode', 'custom')
+        self.mode_var.set(mode)
+        
+        if mode == "simplified":
+            self.cb_mode.set("IntraNet")
+        else:
+            self.cb_mode.set("MicroSIP")
+
+        self.build_mapping_ui()
 
         # Resetar todos os campos antes de aplicar os valores do modelo carregado
         for var in self.mapping_vars.values():

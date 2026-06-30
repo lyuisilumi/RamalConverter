@@ -11,6 +11,7 @@ class ModelService:
             'prefix': model.prefix,
             'suffix': model.suffix,
             'fixed_values': model.fixed_values,
+            'mode': model.mode,
         }
         with open(path, 'w', encoding='utf-8') as f:
             json.dump(payload, f, ensure_ascii=False, indent=2)
@@ -24,4 +25,5 @@ class ModelService:
             prefix=data.get('prefix', ''),
             suffix=data.get('suffix', ''),
             fixed_values=data.get('fixed_values', {}),
+            mode=data.get('mode', 'custom'),
         )

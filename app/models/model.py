@@ -10,3 +10,4 @@ class ConversionModel:
     prefix: str = ""
     suffix: str = ""
     fixed_values: Dict[str, Any] = field(default_factory=dict)
+    mode: str = "custom"
