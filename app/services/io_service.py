@@ -67,8 +67,6 @@ def _clean_dataframe(df: pd.DataFrame) -> pd.DataFrame:
 
 
 class IOService:
-    """Servico responsavel por leitura de arquivos de entrada."""
-
     def _read_csv_from_bytes(self, raw: bytes, encoding: str) -> pd.DataFrame:
         text = raw.decode(encoding)
         text = _fix_mojibake(text) if _looks_mojibake(text) else ftfy.fix_text(text)

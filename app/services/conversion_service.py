@@ -78,12 +78,10 @@ class ConversionService:
                 return f"{model.prefix}{x}{model.suffix}"
             out_df['Name'] = out_df['Name'].apply(apply_ps)
 
-        # Aplicar valores fixos (sobrescreve)
         for k, v in model.fixed_values.items():
             if k in out_df.columns:
                 out_df[k] = v
 
-        # Garantir preservação da quantidade de linhas (já com índice de df)
         # Gerar nome do arquivo
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         fname = f"ramais_converted_{timestamp}.csv"

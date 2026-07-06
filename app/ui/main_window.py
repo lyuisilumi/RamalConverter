@@ -7,6 +7,8 @@ from PIL import Image, ImageTk, ImageDraw
 from app.services.io_service import IOService
 from app.services.conversion_service import ConversionService
 from app.services.model_service import ModelService
+from app.services.pdf_service import PDFService
+from app.ui.pdf_export_dialog import PdfExportDialog
 from app.models.model import ConversionModel
 
 
@@ -45,6 +47,7 @@ class MainWindow:
         self.io = IOService()
         self.converter = ConversionService()
         self.model_service = ModelService()
+        self.pdf_service = PDFService()
         self.filepath = None
         self.df = None
         self.mode_var = tk.StringVar(value="custom")
@@ -89,7 +92,7 @@ class MainWindow:
         # Configurar estilo moderno para o Treeview
         self.configure_treeview_style()
 
-        # Layout principal: topo com botões (CTkFrame)
+        # Layout principal: topo com botões 
         top = ctk.CTkFrame(self.root, corner_radius=0)
         top.pack(fill="x", padx=0, pady=0)
 
@@ -112,6 +115,9 @@ class MainWindow:
         btn_convert = ctk.CTkButton(top, text="Converter", command=self.convert, width=100, fg_color="#2b7337", hover_color="#1e5226")
         btn_convert.pack(side="left", padx=5, pady=10)
 
+        btn_pdf = ctk.CTkButton(top, text="Exportar PDF", command=self.export_pdf, width=110, fg_color="#b32424", hover_color="#8c1c1c")
+        btn_pdf.pack(side="left", padx=5, pady=10)
+
         btn_save_model = ctk.CTkButton(top, text="Salvar Modelo", command=self.save_model, width=120)
         btn_save_model.pack(side="left", padx=5, pady=10)
 
@@ -121,17 +127,13 @@ class MainWindow:
         # Paned window vertical (mantemos para redimensionamento flexível da tabela e mapeamentos)
         paned = ttk.Panedwindow(self.root, orient=tk.VERTICAL)
         paned.pack(fill="both", expand=True, padx=10, pady=10)
-
-        # Pane da tabela (usamos ttk.Frame como wrapper para o Panedwindow gerenciar)
         tree_pane = ttk.Frame(paned)
         paned.add(tree_pane, weight=3)
 
-        # Treeview frame com CTkFrame interno para o design moderno
         tree_frame = ctk.CTkFrame(tree_pane, corner_radius=6)
         tree_frame.pack(fill="both", expand=True)
         self.tree = ttk.Treeview(tree_frame, show='headings')
         
-        # Scrollbars modernas do CustomTkinter
         vsb = ctk.CTkScrollbar(tree_frame, orientation="vertical", command=self.tree.yview)
         hsb = ctk.CTkScrollbar(tree_frame, orientation="horizontal", command=self.tree.xview)
         self.tree.configure(yscrollcommand=vsb.set, xscrollcommand=hsb.set)
@@ -142,15 +144,10 @@ class MainWindow:
         tree_frame.rowconfigure(0, weight=1)
         tree_frame.columnconfigure(0, weight=1)
 
-        # Pane dos mapeamentos (usamos ttk.Frame como wrapper para o Panedwindow gerenciar)
         map_pane = ttk.Frame(paned)
         paned.add(map_pane, weight=2)
-
-        # Container do mapeamento com o moderno CTkScrollableFrame do CustomTkinter
         self.map_container = ctk.CTkScrollableFrame(map_pane, label_text="Configuração de Mapeamento de Campos", corner_radius=6)
         self.map_container.pack(fill="both", expand=True)
-        
-        # Frame interno com fundo transparente para conter os widgets e poder limpá-los com segurança
         self.map_inner = ctk.CTkFrame(self.map_container, fg_color="transparent")
         self.map_inner.pack(fill="both", expand=True)
 
@@ -189,7 +186,6 @@ class MainWindow:
             # Novo Padrão de 4 colunas
             row = 0
             
-            # Campo Numero
             ctk.CTkLabel(self.map_inner, text='Coluna do Número (Ramal):', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
             var_num = tk.StringVar(value='Nenhum')
             cb_num = ctk.CTkComboBox(self.map_inner, values=options, variable=var_num, width=180)
@@ -205,7 +201,7 @@ class MainWindow:
             self.mapping_vars['Nome/Descricao'] = var_name
             row += 1
 
-            # Campo Unidade (Valor Fixo)
+            # Campo Unidade 
             ctk.CTkLabel(self.map_inner, text='Unidade Padrão:', font=("Segoe UI", 11)).grid(column=0, row=row, sticky='w', padx=10, pady=5)
             fv_unit = tk.StringVar(value='Pirapozinho')
             entry_unit = ctk.CTkEntry(self.map_inner, textvariable=fv_unit, width=180)
@@ -247,7 +243,6 @@ class MainWindow:
             
         mode = self.mode_var.get()
         if mode == "simplified":
-            # Auto mapear para o modo simplificado
             # 1. Numero
             best_num = 'Nenhum'
             for c in self.df.columns:
@@ -308,8 +303,6 @@ class MainWindow:
                     pass
                 vals.append(s)
             self.tree.insert('', 'end', values=vals)
-
-        # Construir UI de mapeamento quando houver dados
         self.build_mapping_ui()
 
     def convert(self):
@@ -345,6 +338,53 @@ class MainWindow:
             return
 
         messagebox.showinfo('Sucesso', f'Arquivo exportado:\n{outpath}')
+
+    def export_pdf(self):
+        if self.df is None:
+            messagebox.showwarning("Aviso", "Carregue e visualize os dados antes de exportar.")
+            return
+
+        dialog = PdfExportDialog(self.root)
+        self.root.wait_window(dialog)
+        
+        if not dialog.result:
+            return
+
+        output_path = filedialog.asksaveasfilename(
+            defaultextension=".pdf",
+            filetypes=[("PDF", "*.pdf")],
+            title="Salvar Lista de Ramais como PDF"
+        )
+        if not output_path:
+            return
+
+        mappings = {}
+        for k, v in self.mapping_vars.items():
+            val = v.get()
+            if val and val != 'Nenhum':
+                mappings[k] = val
+
+        fixed = {k: v.get() for k, v in self.fixed_vars.items() if v.get()}
+
+        model = ConversionModel(
+            name='temp',
+            mappings=mappings,
+            prefix=self.prefix_var.get(),
+            suffix=self.suffix_var.get(),
+            fixed_values=fixed,
+            mode=self.mode_var.get()
+        )
+
+        try:
+            self.pdf_service.generate_pdf(
+                df=self.df,
+                model=model,
+                sort_by=dialog.result,
+                output_path=output_path
+            )
+            messagebox.showinfo("Sucesso", f"Lista de ramais exportada com sucesso em:\n{output_path}")
+        except Exception as e:
+            messagebox.showerror("Erro ao exportar PDF", str(e))
 
     def save_model(self):
         if not hasattr(self, 'mapping_vars'):
@@ -395,8 +435,6 @@ class MainWindow:
             self.cb_mode.set("MicroSIP")
 
         self.build_mapping_ui()
-
-        # Resetar todos os campos antes de aplicar os valores do modelo carregado
         for var in self.mapping_vars.values():
             var.set('Nenhum')
         for var in self.fixed_vars.values():
