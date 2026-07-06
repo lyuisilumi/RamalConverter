@@ -3,3 +3,4 @@ openpyxl
 chardet
 ftfy
 customtkinter
+reportlab

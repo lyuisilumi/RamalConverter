@@ -15,7 +15,7 @@ Contudo, esses dados brutos possuem estruturas complexas de rede (como senhas, c
 O **RamalConverter** automatiza esse fluxo operacional em dois modos selecionáveis:
 
 * **Modo MicroSIP:** Filtra e reorganiza os dados para o layout de 17 colunas de catálogo de contatos aceito nativamente pela importação do softphone **MicroSIP**, limpando caracteres e mojibakes de codificação automaticamente.
-* **Modo IntraNet:** Gera uma planilha simplificada com foco estrito em 4 colunas (`Numero`, `Nome`, `Setor`, `Unidade`). Este modo conta com inteligência para quebrar campos compostos do PABX (ex: *"Acerto de Gado - Renato Pucci"*) separando o setor do nome da pessoa, e replicar de forma inteligente strings de parte única (ex: *"Segurança do Trabalho"* ou *"Daniela Vanzelli"*) em ambas as colunas de dados, prevenindo lacunas no catálogo corporativo.
+* **Modo IntraNet:** Gera uma planilha simplificada com foco estrito em 4 colunas (`Numero`, `Nome`, `Setor`, `Unidade`). Este modo conta com inteligência para quebrar campos compostos do PABX (ex: *"Acerto de Gado - Renato"*) separando o setor do nome da pessoa, e replicar de forma inteligente strings de parte única (ex: *"Segurança do Trabalho"* ou *"Daniela"*) em ambas as colunas de dados, prevenindo lacunas no catálogo corporativo.
 
 ---
 
@@ -27,6 +27,8 @@ O **RamalConverter** automatiza esse fluxo operacional em dois modos selecionáv
 - **Dois Modos de Conversão:**
   * **MicroSIP** (Exportação com cabeçalho completo de 17 colunas).
   * **IntraNet** (Filtro e transformação dinâmica de 4 colunas com divisão inteligente).
+- **Exportação para PDF Formatada:** Gera listas de ramais em formato de documento PDF (A4) prontas para impressão ou visualização rápida, com cabeçalhos decorados e numeração de páginas inteligente.
+- **Opções de Ordenação Flexíveis:** Permite ordenar a lista final por setor (com agrupamento visual inteligente) ou de forma totalmente alfabética.
 - **Mapeamento de Campos Adaptativo:** Associa colunas de entrada a destinos específicos de maneira visual, incluindo inserção de valores fixos, prefixos e sufixos.
 - **Modelos de Mapeamento Salváveis:** Permite exportar e importar configurações de mapeamento em formato JSON para automatizar conversões futuras sem a necessidade de reconfiguração manual.
 
@@ -70,6 +72,7 @@ python -m app.main
 4. **Mapeamento:** No painel inferior de mapeamentos, selecione qual coluna de origem corresponde a cada campo requerido.
    * *Dica:* Se você utiliza um mapeamento recorrente, salve-o clicando em **"Salvar Modelo"** (salva em JSON). Nas próximas execuções, basta clicar em **"Carregar Modelo"** para preencher a UI instantaneamente.
 5. **Processamento:** Clique em **"Converter"**, escolha a pasta de destino e salve o arquivo final. O sistema gerará o arquivo pronto e com o caractere BOM (`utf-8-sig`) ativo para abertura direta no Microsoft Excel sem erros de formatação nos acentos.
+6. **Exportação em PDF (Opcional):** Para gerar uma folha impressa ou documento de distribuição rápida, clique em **"Exportar PDF"**. Na janela que surgir, selecione a ordenação preferida (**Por Setor** ou **Ordem Alfabética**) e selecione o local para gravação do arquivo `.pdf`.
 
 ---
 
@@ -84,9 +87,11 @@ RamalConverter/
 │   ├── services/
 │   │   ├── io_service.py    # Leitura e detecção de mojibakes
 │   │   ├── model_service.py # Carga/Gravação de arquivos JSON de modelo
-│   │   └── conversion_service.py # Mecanismo de transformação de dados
+│   │   ├── conversion_service.py # Mecanismo de transformação de dados
+│   │   └── pdf_service.py   # Serviço de geração e paginação de relatórios PDF
 │   ├── ui/
 │   │   ├── main_window.py   # Lógica e layout do CustomTkinter
+│   │   ├── pdf_export_dialog.py # Interface para seleção de ordenação de PDF
 │   │   └── logo.ico         # Logotipo da janela e ícone do executável
 │   └── utils/
 │       └── helpers.py       # Funções utilitárias
